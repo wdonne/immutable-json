@@ -47,7 +47,7 @@ let v_out = Value::from_str(data_out)?;
 
 assert_eq!(v_out,
     replace(&v_in,
-        &|v: &Value| {
+        |v: &Value| {
             v.as_string()
                 .filter(|s| s == "test")
                 .map(|s| Value::String("test2".to_string()))
@@ -56,7 +56,7 @@ assert_eq!(v_out,
 # }
 ```
 */
-pub fn replace<F>(value: &Value, f: &F) -> Value
+pub fn replace<F>(value: &Value, f: F) -> Value
 where
     F: Fn(&Value) -> Option<Value>,
 {
@@ -67,11 +67,11 @@ where
     }
 }
 
-pub fn replace_array<F>(array: &Array, f: &F) -> Array
+pub fn replace_array<F>(array: &Array, f: F) -> Array
 where
     F: Fn(&Value) -> Option<Value>,
 {
-    replace_array_changed(array, f).unwrap_or(array.clone())
+    replace_array_changed(array, &f).unwrap_or(array.clone())
 }
 
 fn replace_array_changed<F>(array: &Array, f: &F) -> Option<Array>
@@ -100,11 +100,11 @@ where
     }
 }
 
-pub fn replace_object<F>(object: &Object, f: &F) -> Object
+pub fn replace_object<F>(object: &Object, f: F) -> Object
 where
     F: Fn(&Value) -> Option<Value>,
 {
-    replace_object_changed(object, f).unwrap_or(object.clone())
+    replace_object_changed(object, &f).unwrap_or(object.clone())
 }
 
 fn replace_object_changed<F>(object: &Object, f: &F) -> Option<Object>
