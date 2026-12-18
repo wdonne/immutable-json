@@ -8,11 +8,11 @@
 //! [jaq engine](https://github.com/01mf02/jaq).
 //!
 //! The crate feature `patch` enables working with JSON patches. It uses the `json-patch` crate.
-//! 
+//!
 //! The crate feature `bson` provides conversions from and to the BSON format.
-//! 
+//!
 //! The crate feature `config` has a conversion from `Config`.
-//! 
+//!
 //! The crate feature `yaml` provides conversions from and to the YAML format.
 pub mod api;
 pub mod array;
@@ -21,6 +21,7 @@ pub mod bson;
 #[cfg(feature = "config")]
 pub mod config;
 pub mod error;
+pub mod iter;
 #[cfg(feature = "jaq")]
 pub mod jaq;
 pub mod object;

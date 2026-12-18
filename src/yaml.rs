@@ -1,13 +1,17 @@
 //! This module requires the `yaml` crate feature.
 
 use crate::api::Number::{Decimal, Integer};
+use crate::error::Error;
 use crate::{
     api::{Number, Value},
     array::Array,
     object::Object,
 };
 use indexmap::map::IndexMap;
-use rust_yaml::value;
+use rust_yaml::{Yaml, value};
+use std::fs;
+use std::path::Path;
+use std::str::FromStr;
 
 impl From<value::Value> for Value {
     fn from(value: value::Value) -> Self {
@@ -26,6 +30,10 @@ fn from_mapping(object: &IndexMap<value::Value, value::Value>) -> Object {
 
 fn from_sequence(array: &[value::Value]) -> Array {
     Array::from_iter(array.iter().map(from_yaml))
+}
+
+pub fn from_str(s: &str) -> Result<Value, Error> {
+    Ok(from_yaml(&Yaml::new().load_str(s)?))
 }
 
 /**
@@ -100,5 +108,26 @@ pub fn to_yaml(value: &Value) -> value::Value {
         Value::Number(v) => to_number(v),
         Value::Object(v) => value::Value::Mapping(to_mapping(v)),
         Value::String(v) => value::Value::String(v.clone()),
+    }
+}
+
+/// If the path has the extension `yaml` or `yml`, it is read as YAML and JSON otherwise.
+pub fn yaml_or_json(path: &Path) -> Result<Value, Error> {
+    let s = fs::read_to_string(path).map_err(|e| {
+        std::io::Error::other(
+            path.to_str()
+                .map_or_else(|| "".to_string(), |s| s.to_string() + ": ")
+                + &e.to_string(),
+        )
+    })?;
+
+    if path
+        .extension()
+        .map(|e| e == "yaml" || e == "yml")
+        .is_some()
+    {
+        Ok(from_str(&s)?)
+    } else {
+        Ok(Value::from_str(&s)?)
     }
 }

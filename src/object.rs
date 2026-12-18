@@ -79,7 +79,7 @@ impl<'a> IntoIterator for &'a Object {
     type Item = (String, Value);
     type IntoIter = ObjectIter<'a>;
 
-    fn into_iter(self) -> ObjectIter<'a> {
+    fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
 }

@@ -11,24 +11,70 @@ use jaq_core::data::JustLut;
 use jaq_core::load::{Arena, File, Import, Loader};
 use jaq_core::{Ctx, Native, Vars};
 use jaq_json::{Map, Num, Rc, Val};
-use std::fs;
-use std::path::PathBuf;
+use std::env::current_dir;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use strict_path::PathBoundary;
+
+#[derive(Clone)]
+pub struct FileResolver {
+    boundary: PathBoundary,
+}
+
+impl FileResolver {
+    pub fn new(boundary: &Path) -> Result<Self, Error> {
+        Ok(Self {
+            boundary: PathBoundary::try_new(boundary)?,
+        })
+    }
+
+    fn read_file(&self, import: Import<&str, PathBuf>) -> Result<File<String, PathBuf>, String> {
+        let path = self
+            .boundary
+            .strict_join(import.path.to_string() + ".jq")
+            .map_err(|e| e.to_string())?;
+
+        Ok(File {
+            code: path.read_to_string().map_err(|e| e.to_string())?,
+            path: path.unstrict(),
+        })
+    }
+}
 
 /// Represents a compiled jq filter. It can be reused for multiple runs.
 pub struct Filter {
     expression: jaq_core::compile::Filter<Native<JustLut<Val>>>,
 }
 
+pub trait Resolver {
+    fn resolver(&self) -> impl Fn(Import<&str, PathBuf>) -> Result<File<String, PathBuf>, String>;
+}
+
+impl Resolver for FileResolver {
+    fn resolver(&self) -> impl Fn(Import<&str, PathBuf>) -> Result<File<String, PathBuf>, String> {
+        |i| self.read_file(i)
+    }
+}
+
 impl Filter {
-    /// Compile a jq filter into a representation that can be reused for multiple runs.
+    /// Compile a jq filter into a representation that can be reused for multiple runs. The current
+    /// working directory is the boundary for includes and imports.
     pub fn compile(jq: &str) -> Result<Self, Error> {
+        Self::compile_with_resolver(jq, &FileResolver::new(&current_dir()?)?)
+    }
+
+    /// Compile a jq filter into a representation that can be reused for multiple runs. Includes and
+    /// imports are resolved with the given resolver.
+    pub fn compile_with_resolver<R>(jq: &str, resolver: &R) -> Result<Self, Error>
+    where
+        R: Resolver,
+    {
         let loader = Loader::new(
             jaq_core::defs()
                 .chain(jaq_std::defs())
                 .chain(jaq_json::defs()),
         )
-        .with_read(Self::read_file);
+        .with_read(resolver.resolver());
         let arena = Arena::default();
         let modules = loader.load(
             &arena,
@@ -46,17 +92,6 @@ impl Filter {
             .compile(modules)?;
 
         Ok(Self { expression: filter })
-    }
-
-    fn read_file(import: Import<&str, PathBuf>) -> Result<File<String, PathBuf>, String> {
-        let mut path = import.parent.clone();
-
-        path.push(PathBuf::from(&import.path));
-        path = path.with_extension("jq");
-        Ok(File {
-            code: fs::read_to_string(&path).map_err(|e| e.to_string())?,
-            path: path.clone(),
-        })
     }
 
     /**

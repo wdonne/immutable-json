@@ -65,7 +65,7 @@ impl<'a> IntoIterator for &'a Array {
     type IntoIter = ArrayIter<'a>;
 
     /// Iterates over the values in a JSON array,
-    fn into_iter(self) -> ArrayIter<'a> {
+    fn into_iter(self) -> Self::IntoIter {
         self.iter()
     }
 }

@@ -8,8 +8,10 @@ use jaq_core::compile::Errors;
 use jaq_core::load::File;
 use std::fmt;
 use std::fmt::{Display, Formatter};
-#[cfg(feature = "patch")]
+#[cfg(any(feature = "jaq", feature = "patch"))]
 use std::path::PathBuf;
+#[cfg(feature = "jaq")]
+use strict_path::StrictPathError;
 
 #[derive(Debug)]
 pub enum Error {
@@ -17,6 +19,9 @@ pub enum Error {
     ConvertFrom,
     /// Cannot convert from an immutable JSON value to another JSON representation.
     ConvertTo,
+    #[cfg(any(feature = "jaq", feature = "yaml"))]
+    /// An I/O error.
+    Io(std::io::Error),
     #[cfg(feature = "jaq")]
     /// A jaq compilation error. It requires the `jaq` crate feature.
     JaqCompile(String),
@@ -35,6 +40,12 @@ pub enum Error {
     JsonPointer(String),
     /// A serde_json error.
     SerdeJson(serde_json::Error),
+    #[cfg(feature = "jaq")]
+    /// A violation of the boundary directory.
+    StrictPath(StrictPathError),
+    #[cfg(feature = "yaml")]
+    /// A rust_yaml error.
+    Yaml(Box<rust_yaml::Error>),
 }
 
 impl Display for Error {
@@ -42,6 +53,8 @@ impl Display for Error {
         match self {
             Error::ConvertFrom => write!(f, "cannot convert from serde_json, jaq_json or BSON"),
             Error::ConvertTo => write!(f, "cannot convert to serde_json, jaq_json or BSON"),
+            #[cfg(any(feature = "jaq", feature = "yaml"))]
+            Error::Io(e) => write!(f, "I/O error: {}", e),
             #[cfg(feature = "jaq")]
             Error::JaqCompile(s) => write!(f, "jaq compilation error: {}", s),
             #[cfg(feature = "jaq")]
@@ -53,11 +66,22 @@ impl Display for Error {
             Error::JsonPatch(p) => write!(f, "{}", p),
             Error::JsonPointer(p) => write!(f, "malformed JSON pointer {}", p),
             Error::SerdeJson(s) => write!(f, "{}", s),
+            #[cfg(feature = "jaq")]
+            Error::StrictPath(e) => write!(f, "jaq boundary error: {}", e),
+            #[cfg(feature = "yaml")]
+            Error::Yaml(s) => write!(f, "{}", s),
         }
     }
 }
 
 impl std::error::Error for Error {}
+
+#[cfg(any(feature = "jaq", feature = "yaml"))]
+impl From<std::io::Error> for Error {
+    fn from(value: std::io::Error) -> Self {
+        Error::Io(value)
+    }
+}
 
 impl From<JsonIndexError> for Error {
     fn from(value: JsonIndexError) -> Self {
@@ -72,9 +96,23 @@ impl From<JsonPatchError> for Error {
     }
 }
 
+#[cfg(feature = "jaq")]
+impl From<StrictPathError> for Error {
+    fn from(value: StrictPathError) -> Self {
+        Error::StrictPath(value)
+    }
+}
+
 impl From<serde_json::Error> for Error {
     fn from(value: serde_json::Error) -> Self {
         Error::SerdeJson(value)
+    }
+}
+
+#[cfg(feature = "yaml")]
+impl From<rust_yaml::Error> for Error {
+    fn from(value: rust_yaml::Error) -> Self {
+        Error::Yaml(Box::new(value))
     }
 }
 

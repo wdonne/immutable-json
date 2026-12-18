@@ -36,17 +36,23 @@ impl Display for JsonPointer {
     # }
     */
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        let result = self.path.iter().map(|segment| escape(segment)).fold(
+            "".to_string(),
+            |mut p, segment| {
+                p.push('/');
+                p.push_str(&segment);
+                p
+            },
+        );
+
         write!(
             f,
             "{}",
-            self.path.iter().map(|segment| escape(segment)).fold(
-                "".to_string(),
-                |mut p, segment| {
-                    p.push('/');
-                    p.push_str(&segment);
-                    p
-                }
-            )
+            if result.is_empty() {
+                "/".to_string()
+            } else {
+                result
+            }
         )
     }
 }
@@ -495,7 +501,8 @@ impl JsonPointer {
     }
 
     /**
-    Set a value in a JSON object or array at the location specified by the JSON pointer.
+    Set a value in a JSON object or array at the location specified by the JSON pointer and returns
+    the modified target.
     ```rust
     # use immutable_json::api::Number;
     # use immutable_json::api::Value;

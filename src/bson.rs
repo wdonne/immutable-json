@@ -4,8 +4,7 @@ use crate::api::{Number, Value};
 use crate::array::Array;
 use crate::error::Error;
 use crate::object::Object;
-use bson::{Bson, Document, Timestamp};
-use chrono::{DateTime, SecondsFormat};
+use bson::{Bson, DateTime, Document, Timestamp};
 
 impl TryFrom<Bson> for Value {
     type Error = Error;
@@ -85,7 +84,7 @@ pub fn from_bson(bson: &Bson) -> Option<Value> {
         Bson::Timestamp(v) => from_timestamp(v).map(Value::String),
         Bson::Binary(_) => None,
         Bson::ObjectId(_) => None,
-        Bson::DateTime(v) => Some(Value::String(from_date_time(v))),
+        Bson::DateTime(v) => from_date_time(v).map(Value::String),
         Bson::Symbol(_) => None,
         Bson::Decimal128(_) => None,
         Bson::Undefined => None,
@@ -103,15 +102,12 @@ fn from_document(document: &Document) -> Object {
     )
 }
 
-fn from_date_time(date_time: &bson::DateTime) -> String {
-    date_time
-        .to_chrono()
-        .to_rfc3339_opts(SecondsFormat::Millis, true)
+fn from_date_time(date_time: &bson::DateTime) -> Option<String> {
+    date_time.try_to_rfc3339_string().ok()
 }
 
 fn from_timestamp(timestamp: &Timestamp) -> Option<String> {
-    DateTime::from_timestamp_secs(i64::from(timestamp.time))
-        .map(|t| t.to_rfc3339_opts(SecondsFormat::Secs, true))
+    DateTime::from_millis(timestamp.time as i64 * 1000).try_to_rfc3339_string().ok()
 }
 
 fn to_array(array: &Array) -> bson::Array {

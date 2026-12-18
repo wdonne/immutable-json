@@ -24,6 +24,18 @@ pub enum Value {
     String(String),
 }
 
+/// The JSON value type.
+#[derive(Clone, Debug)]
+pub enum ValueType {
+    Array,
+    Bool,
+    Decimal,
+    Integer,
+    Null,
+    Object,
+    String,
+}
+
 impl Eq for Number {}
 
 impl Hash for Number {
@@ -140,6 +152,30 @@ impl TryFrom<Value> for serde_json::Value {
     }
 }
 
+impl Display for ValueType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}",
+            match self {
+                ValueType::Array => "array",
+                ValueType::Bool => "bool",
+                ValueType::Decimal => "decimal",
+                ValueType::Integer => "integer",
+                ValueType::Null => "null",
+                ValueType::Object => "object",
+                ValueType::String => "string",
+            }
+        )
+    }
+}
+
+impl PartialEq for ValueType {
+    fn eq(&self, other: &Self) -> bool {
+        core::mem::discriminant(self) == core::mem::discriminant(other)
+    }
+}
+
 impl Value {
     pub fn as_array(&self) -> Option<Array> {
         match self {
@@ -234,5 +270,17 @@ impl Value {
 
     pub fn is_structure(&self) -> bool {
         self.is_array() || self.is_object()
+    }
+
+    pub fn value_type(&self) -> ValueType {
+        match self {
+            Value::Array(_) => ValueType::Array,
+            Value::Bool(_) => ValueType::Bool,
+            Value::Null => ValueType::Null,
+            Value::Number(Number::Decimal(_)) => ValueType::Decimal,
+            Value::Number(Number::Integer(_)) => ValueType::Integer,
+            Value::Object(_) => ValueType::Object,
+            Value::String(_) => ValueType::String,
+        }
     }
 }
